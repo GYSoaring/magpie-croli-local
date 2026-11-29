@@ -1,0 +1,51 @@
+{
+  "name": "magpie-croli-local",
+  "version": "0.1.0",
+  "description": "Use a running Croli desktop app's local OpenAI-compatible bridge from Magpie.",
+  "type": "module",
+  "main": "./index.mjs",
+  "exports": "./index.mjs",
+  "files": [
+    "index.mjs",
+    "src",
+    "assets",
+    "README.md",
+    "CHANGELOG.md",
+    "SECURITY.md",
+    "NOTICE.md",
+    "LICENSE",
+    "registry-entry.json"
+  ],
+  "keywords": [
+    "magpie",
+    "magpie-plugin",
+    "opencode",
+    "opencode-plugin",
+    "provider",
+    "croli",
+    "local",
+    "openai-compatible"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/GYSoaring/magpie-croli-local.git"
+  },
+  "homepage": "https://github.com/GYSoaring/magpie-croli-local#readme",
+  "bugs": {
+    "url": "https://github.com/GYSoaring/magpie-croli-local/issues"
+  },
+  "engines": {
+    "node": "^22.19.0 || >=24.0.0"
+  },
+  "magpie": {
+    "name": "Croli 本地路由 Croli Local",
+    "icon": "https://raw.githubusercontent.com/GYSoaring/magpie-croli-local/main/assets/croli-icon.png",
+    "maxConcurrency": 4
+  },
+  "scripts": {
+    "test": "node --test",
+    "check": "node scripts/check.mjs",
+    "verify:live": "node scripts/verify-live.mjs"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "package": "magpie-croli-local",
+  "name": "Croli 本地路由 Croli Local",
+  "providers": ["croli-local"],
+  "summary": {
+    "en": "Connect Magpie to a running Croli desktop app through its loopback OpenAI-compatible bridge.",
+    "zh": "把正在运行的 Croli 桌面版本地 OpenAI 兼容接口接入 Magpie。"
+  }
+}
