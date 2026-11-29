@@ -14,12 +14,14 @@ const DEFAULT_BASE = "http://127.0.0.1:18616/v1";
 const SDK = "@ai-sdk/openai-compatible";
 
 const STABLE_MODELS = [
-  ["DeepSeek-V4.1-Flash", "DeepSeek V4.1 Flash", 200000, 64000],
   ["gpt-6.1-sol", "GPT-6.1 Sol", 200000, 64000],
-  ["gpt-5.6-sol", "GPT-5.6 Sol", 200000, 64000],
   ["claude-opus-5.5", "Claude Opus 5.5", 200000, 64000],
+  ["gpt-5.6-sol", "GPT-5.6 Sol", 200000, 64000],
   ["claude-sonnet-5-5", "Claude Sonnet 5.5", 200000, 64000],
+  ["DeepSeek-V4.1-Flash", "DeepSeek V4.1 Flash", 200000, 64000],
 ];
+
+const MODEL_ORDER = new Map(STABLE_MODELS.map(([id], index) => [id, index]));
 
 function modelInfo(id, name, context = 200000, output = 64000) {
   return {
@@ -61,9 +63,20 @@ function shouldShowModel(id, option) {
 function liveModels(rows, option) {
   const fallback = staticModels();
   const out = {};
-  for (const row of rows) {
-    const id = typeof row === "string" ? row : row?.id;
-    if (!id || !shouldShowModel(id, option)) continue;
+  const ranked = rows
+    .map((row, index) => ({
+      row,
+      index,
+      id: typeof row === "string" ? row : row?.id,
+    }))
+    .filter(({ id }) => id && shouldShowModel(id, option))
+    .sort((a, b) => {
+      const rankA = MODEL_ORDER.get(a.id) ?? (a.id === "gpt-5.6-luna" ? 1000 : 500);
+      const rankB = MODEL_ORDER.get(b.id) ?? (b.id === "gpt-5.6-luna" ? 1000 : 500);
+      return rankA - rankB || a.index - b.index;
+    });
+
+  for (const { row, id } of ranked) {
     const context =
       Number(row?.context_length ?? row?.context_window ?? row?.limit?.context) ||
       fallback[id]?.limit?.context ||

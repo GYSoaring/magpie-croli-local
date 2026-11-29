@@ -22,6 +22,9 @@ function fakeFetch() {
             { id: "DeepSeek-V4.1-Flash" },
             { id: "gpt-5.6-luna" },
             { id: "gpt-6.1-sol" },
+            { id: "claude-sonnet-5-5" },
+            { id: "gpt-5.6-sol" },
+            { id: "claude-opus-5.5" },
           ],
         };
       },
@@ -51,6 +54,7 @@ test("declares the provider and static models", async () => {
 
   assert.equal(_internal.PROVIDER, "croli-local");
   assert.equal(cfg.provider["croli-local"].api, _internal.DEFAULT_BASE);
+  assert.equal(Object.keys(cfg.provider["croli-local"].models)[0], "gpt-6.1-sol");
   assert.ok(Object.keys(cfg.provider["croli-local"].models).length >= 3);
 });
 
@@ -86,6 +90,11 @@ test("models read the live catalog and hide Luna by default", async () => {
   assert.ok(models["DeepSeek-V4.1-Flash"]);
   assert.ok(models["gpt-6.1-sol"]);
   assert.equal(models["gpt-5.6-luna"], undefined);
+  assert.deepEqual(Object.keys(models).slice(0, 3), [
+    "gpt-6.1-sol",
+    "claude-opus-5.5",
+    "gpt-5.6-sol",
+  ]);
 });
 
 test("automatic sign-in imports a verified provider from Magpie", async () => {

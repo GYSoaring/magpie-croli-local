@@ -3,7 +3,7 @@
   "name": "Croli 本地路由 Croli Local",
   "providers": ["croli-local"],
   "summary": {
-    "en": "Connect Magpie to a running Croli desktop app through its loopback OpenAI-compatible bridge.",
-    "zh": "把正在运行的 Croli 桌面版本地 OpenAI 兼容接口接入 Magpie。"
+    "en": "Use GPT-6.1 Sol, Claude Opus 5.5 and other Croli models through an auto-discovered local bridge.",
+    "zh": "通过 Croli 本机入口使用 GPT-6.1 Sol、Claude Opus 5.5 等模型，自动发现本地路由。"
   }
 }

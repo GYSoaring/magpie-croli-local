@@ -1,7 +1,7 @@
 {
   "name": "magpie-croli-local",
-  "version": "0.1.0",
-  "description": "Use a running Croli desktop app's local OpenAI-compatible bridge from Magpie.",
+  "version": "0.1.1",
+  "description": "Use GPT-6.1 Sol, Claude Opus 5.5 and other Croli models through an auto-discovered local bridge in Magpie.",
   "type": "module",
   "main": "./index.mjs",
   "exports": "./index.mjs",
@@ -41,6 +41,10 @@
   "magpie": {
     "name": "Croli 本地路由 Croli Local",
     "icon": "https://raw.githubusercontent.com/GYSoaring/magpie-croli-local/main/assets/croli-icon.png",
+    "summary": {
+      "zh": "通过 Croli 本机入口使用 GPT-6.1 Sol、Claude Opus 5.5 等模型，自动发现本地路由。",
+      "en": "Use GPT-6.1 Sol, Claude Opus 5.5 and other Croli models through an auto-discovered local bridge."
+    },
     "maxConcurrency": 4
   },
   "scripts": {
