@@ -19,6 +19,8 @@
 - 自动寻找本机可用的 Croli 本地接口
 - 导入 Magpie 中已有的 `CroliLocal` 自定义供应商
 - 支持手动粘贴本地接口地址和 API Key
+- 按 Croli 登录账号生成独立 Magpie 账号，切换账号后再次导入会新增而不是覆盖
+- 在账号卡片显示 Croli 积分余额与今日免费额度
 - 动态读取 `/models`
 - API Key 只保存在 Magpie 账户中，不写入仓库
 - 只允许 `localhost`、`127.0.0.1` 和 `::1`，防止 Key 被发送到远程主机
@@ -51,6 +53,8 @@ magpie plugin add github:GYSoaring/magpie-croli-local
 2. 在 Magpie 中添加 `Croli 本地路由 Croli Local`。
 3. 选择“自动发现本机 Croli”。
 4. 如果自动发现不到，选择“手动导入本地地址和 Key”。
+
+每个 Croli 登录账号会用自己的 JWT `sub` 作为 Magpie 的稳定身份，账号名来自 Croli 的账户资料接口（通常是邮箱）。切换到另一个 Croli 账号后再次点“自动发现本机 Croli”，Magpie 会新增第二个账号，而不是替换第一个。旧账号仍保留；要实际调用旧账号，需要把 Croli 切回对应登录（本机路由由当前 Croli 进程提供）。
 
 手动导入支持以下格式：
 
@@ -88,7 +92,7 @@ http://127.0.0.1:50596/r/.../v1 | <API Key>
 
 - 仓库不含任何设备路由或 API Key。
 - 自动发现只接受回环地址。
-- 插件不会读取 Croli 的 Clerk 访问令牌，也不会把它发送给 Magpie。
+- 为了区分账号和查询积分，插件会读取本机 `auth.json` 中的 Croli 账户 JWT，并保存在 Magpie 的账户存储中；该 JWT 只发送给 Croli 官方账户接口（`clerk.croli.net`、`ds.croli.net`），不会进入聊天请求或第三方服务。
 - 如果本地接口验证失败，插件不会退回远程地址。
 
 详见 [SECURITY.md](./SECURITY.md)。
