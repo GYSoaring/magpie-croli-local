@@ -20,6 +20,11 @@ assert.equal(loader.apiKey, result.access);
 const models = await plugin.provider.models(null, { auth: result });
 assert.ok(Object.keys(models).length > 0);
 
+const usage = await plugin.auth.usage(async () => result);
+assert.ok(usage.balance, usage.error ?? "credit balance missing");
+
 console.log("live verification: OK");
 console.log(`endpoint: ${url.host}${url.pathname.replace(/\/r\/[^/]+/, "/r/<redacted>")}`);
 console.log(`models: ${Object.keys(models).length}`);
+console.log(`account uid: …${String(result.uid).slice(-4)}`);
+console.log(`credits: ${usage.balance}`);
