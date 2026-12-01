@@ -32,7 +32,7 @@
 常见本地地址形态：
 
 ```text
-http://127.0.0.1:18616/r/<当前路由>/v1
+http://127.0.0.1:<端口>/r/<当前路由>/v1
 ```
 
 `<当前路由>` 和 API Key 可能随 Croli 重启变化。插件会在每次请求前重新检查，不依赖固定仓库配置。
@@ -55,14 +55,14 @@ magpie plugin add github:GYSoaring/magpie-croli-local
 手动导入支持以下格式：
 
 ```text
-http://127.0.0.1:18616/r/.../v1 | <API Key>
+http://127.0.0.1:50596/r/.../v1 | <API Key>
 ```
 
 也可以分两行粘贴地址和 Key，或粘贴：
 
 ```json
 {
-  "baseURL": "http://127.0.0.1:18616/r/.../v1",
+  "baseURL": "http://127.0.0.1:50596/r/.../v1",
   "apiKey": "<API Key>"
 }
 ```
@@ -73,9 +73,10 @@ http://127.0.0.1:18616/r/.../v1 | <API Key>
 
 1. Magpie 已保存的账户
 2. 当前进程中的 `OPENAI_BASE_URL`、`CROLI_FREE_RESOURCE_ENDPOINT` 等环境变量
-3. Magpie `providers.json` 中已有的本地 `/r/.../v1` 供应商
-4. Croli 数据目录中的近期日志
-5. Bun 环境下的 Croli SQLite 配置
+3. 正在运行的 Croli Agent 进程环境（macOS 用 `ps eww -ax`，Linux 读 `/proc/<pid>/environ`；读取 `ANTHROPIC_BASE_URL` / `OPENAI_BASE_URL` 与对应 token）
+4. Magpie `providers.json` 中已有的本地 `/r/.../v1` 供应商
+5. Croli 数据目录中的近期日志
+6. Bun 环境下的 Croli SQLite 配置
 
 每个候选都会先请求 `/models` 验证。验证失败的项目会被忽略。
 
