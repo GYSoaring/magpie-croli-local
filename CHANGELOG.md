@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.3 - 2026-12-01
+
+- Derive each Magpie account from the Croli JWT subject, so switching Croli logins adds a distinct account instead of reusing `croli-local`.
+- Read the Croli account profile to show a recognizable account name (email or name).
+- Add the Magpie `usage` hook: show the current credit balance and today's free-credit allowance.
+- Refresh the Croli account session through Clerk when needed, and keep the local route key separate from the account JWT.
+
 ## 0.1.2 - 2026-12-01
 
 - Discover Croli 0.0.19's free-device proxy from running Croli agent processes on macOS (`ps eww -ax`) and Linux (`/proc/<pid>/environ`).
