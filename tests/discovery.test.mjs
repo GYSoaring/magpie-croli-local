@@ -46,13 +46,13 @@ test("reads the Croli 0.0.19 free-device proxy from a macOS process environment"
   const token = "a".repeat(64);
   const line =
     "74733 /usr/local/bin/claude " +
-    "ANTHROPIC_BASE_URL=http://127.0.0.1:50596/r/32e4034a3074324d " +
+    "ANTHROPIC_BASE_URL=http://127.0.0.1:50596/r/example-route-0001 " +
     `ANTHROPIC_AUTH_TOKEN=${token} ` +
     "PATH=/usr/bin:/bin";
 
   const rows = parseProcessEnvText(line);
   assert.equal(rows.length, 1);
-  assert.equal(rows[0].baseURL, "http://127.0.0.1:50596/r/32e4034a3074324d/v1");
+  assert.equal(rows[0].baseURL, "http://127.0.0.1:50596/r/example-route-0001/v1");
   assert.equal(rows[0].apiKey, token);
 });
 
