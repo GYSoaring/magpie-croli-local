@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 
 import {
+  parseProcessEnvText,
   readEnvironmentCandidates,
   readProviderCandidates,
 } from "../src/discovery.mjs";
@@ -39,4 +40,42 @@ test("reads only complete loopback environment pairs", () => {
   });
   assert.equal(rows.length, 1);
   assert.equal(rows[0].baseURL, BASE);
+});
+
+test("reads the Croli 0.0.19 free-device proxy from a macOS process environment", () => {
+  const token = "a".repeat(64);
+  const line =
+    "74733 /usr/local/bin/claude " +
+    "ANTHROPIC_BASE_URL=http://127.0.0.1:50596/r/32e4034a3074324d " +
+    `ANTHROPIC_AUTH_TOKEN=${token} ` +
+    "PATH=/usr/bin:/bin";
+
+  const rows = parseProcessEnvText(line);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].baseURL, "http://127.0.0.1:50596/r/32e4034a3074324d/v1");
+  assert.equal(rows[0].apiKey, token);
+});
+
+test("keeps an OpenAI-compatible /r/<route>/v1 environment pair", () => {
+  const line =
+    "12345 codex " +
+    "OPENAI_BASE_URL=http://127.0.0.1:50596/r/abc123/v1 " +
+    "OPENAI_API_KEY=test-key-123456";
+
+  const rows = parseProcessEnvText(line);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].baseURL, "http://127.0.0.1:50596/r/abc123/v1");
+  assert.equal(rows[0].apiKey, "test-key-123456");
+});
+
+test("ignores remote hosts and incomplete process environments", () => {
+  const remote =
+    "12345 node ANTHROPIC_BASE_URL=https://example.com/r/abc " +
+    "ANTHROPIC_AUTH_TOKEN=test-key-123456";
+  const noToken =
+    "12345 node ANTHROPIC_BASE_URL=http://127.0.0.1:50596/r/abc " +
+    "ANTHROPIC_AUTH_TOKEN=";
+
+  assert.equal(parseProcessEnvText(remote).length, 0);
+  assert.equal(parseProcessEnvText(noToken).length, 0);
 });
