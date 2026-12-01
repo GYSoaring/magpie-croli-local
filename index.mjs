@@ -4,7 +4,14 @@ import {
   parseConnection,
 } from "./src/connection.mjs";
 import {
+  accountFromAuth,
+  fetchCredits,
+  refreshCroliAccount,
+  resolveCroliAccount,
+} from "./src/account.mjs";
+import {
   probeConnection,
+  readProcessCandidates,
   resolveConnection,
 } from "./src/discovery.mjs";
 
@@ -56,6 +63,44 @@ function modelName(id) {
   return STABLE_MODELS.find(([slug]) => slug === id)?.[1] ?? id;
 }
 
+function isoTime(value) {
+  const text = typeof value === "string" ? value.trim() : "";
+  if (!text) return undefined;
+  const time = Date.parse(text);
+  return Number.isFinite(time) ? new Date(time).toISOString() : undefined;
+}
+
+function creditWindows(credits) {
+  const windows = [];
+  const trial = credits?.trial;
+  if (
+    trial &&
+    Number.isFinite(trial.used) &&
+    Number.isFinite(trial.dailyLimit) &&
+    trial.dailyLimit > 0
+  ) {
+    windows.push({
+      name: "今日免费额度",
+      used: Math.round((trial.used / trial.dailyLimit) * 10000) / 100,
+      amount: trial.used,
+      limit: trial.dailyLimit,
+      unit: "积分",
+      ...(isoTime(trial.nextResetAt)
+        ? { resetsAt: isoTime(trial.nextResetAt) }
+        : {}),
+    });
+  }
+  if (Number.isFinite(credits?.balance)) {
+    windows.push({
+      name: "积分余额",
+      balance: credits.balance,
+      unit: "积分",
+      display: `${credits.balance} 积分`,
+    });
+  }
+  return windows;
+}
+
 function shouldShowModel(id, option) {
   return option("show_unstable_models", false) || id !== "gpt-5.6-luna";
 }
@@ -104,8 +149,10 @@ export const CroliLocalPlugin = async (ctx = {}, options = {}) => {
   };
 
   let cachedConnection = null;
+  let cachedConnectionUid = "";
   let cacheUntil = 0;
   let pendingManualConnection = null;
+  const creditCache = new Map();
 
   const discoveryOptions = (auth, extraConnections = []) => ({
     auth,
@@ -117,31 +164,102 @@ export const CroliLocalPlugin = async (ctx = {}, options = {}) => {
     defaultBaseURL: DEFAULT_BASE,
   });
 
+  const accountOptions = () => ({
+    fetchImpl,
+    env: options.env,
+    croliDataDir: options.croliDataDir,
+    magpieConfigDir: options.magpieConfigDir,
+  });
+
+  const currentProcessCandidates = () =>
+    Array.isArray(options.processCandidates)
+      ? options.processCandidates
+      : readProcessCandidates({
+          platform: options.platform,
+          exec: options.exec,
+        });
+
+  const authUid = (auth) =>
+    String(auth?.uid ?? auth?.metadata?.croliUserId ?? "").trim();
+
+  const rememberConnection = (connection, uid = "") => {
+    cachedConnection = connection;
+    cachedConnectionUid = uid;
+    cacheUntil = Date.now() + 15000;
+  };
+
   const connectionForAuth = async (auth) => {
     const fromAuth = connectionFromAuth(auth, DEFAULT_BASE);
-    if (cachedConnection && Date.now() < cacheUntil) return cachedConnection;
+    const uid = authUid(auth);
+    // 一旦账户里保存了 Croli userId，就只允许使用这个账户自己的本地路由。
+    // 不能在该路由失效时回退到全局发现：全局发现拿到的是当前登录账号的路由，
+    // 会把旧账号的请求发到新账号上。
+    const accountBound = Boolean(auth?.metadata?.croliUserId);
+    if (
+      cachedConnection &&
+      Date.now() < cacheUntil &&
+      uid &&
+      uid === cachedConnectionUid
+    ) {
+      return cachedConnection;
+    }
+
+    if (accountBound) {
+      if (!fromAuth) return null;
+      rememberConnection(fromAuth, uid);
+      return fromAuth;
+    }
 
     const resolved = await resolveConnection(
       discoveryOptions(auth, fromAuth ? [fromAuth] : []),
     );
     if (resolved) {
-      cachedConnection = resolved;
-      cacheUntil = Date.now() + 15000;
+      rememberConnection(resolved, uid);
       return resolved;
     }
 
     if (fromAuth) {
-      cachedConnection = fromAuth;
+      rememberConnection(fromAuth, uid);
       cacheUntil = Date.now() + 5000;
       return fromAuth;
     }
     return null;
   };
 
+  const accountForConnection = async (connection, manual = false) => {
+    if (!connection) return null;
+    if (manual) {
+      const current = currentProcessCandidates();
+      const matches = current.some(
+        (candidate) =>
+          candidate.baseURL === connection.baseURL &&
+          candidate.apiKey === connection.apiKey,
+      );
+      return matches ? resolveCroliAccount(accountOptions()) : null;
+    }
+    if (!/^(?:process:|env:|croli-log:|croli-db:)/.test(connection.source ?? "")) {
+      return null;
+    }
+    return resolveCroliAccount(accountOptions());
+  };
+
   const autoImport = async () => {
-    const connection = await resolveConnection(
-      discoveryOptions(null, pendingManualConnection ? [pendingManualConnection] : []),
-    );
+    let connection = null;
+    for (const candidate of currentProcessCandidates()) {
+      const live = await probeConnection(candidate, {
+        fetchImpl,
+        timeoutMs: 6000,
+      });
+      if (live) {
+        connection = live;
+        break;
+      }
+    }
+    if (!connection) {
+      connection = await resolveConnection(
+        discoveryOptions(null, pendingManualConnection ? [pendingManualConnection] : []),
+      );
+    }
     if (!connection) {
       return {
         type: "failed",
@@ -149,9 +267,9 @@ export const CroliLocalPlugin = async (ctx = {}, options = {}) => {
           "没有找到可用的 Croli 本地路由。请保持 Croli 运行，或使用“手动导入本地地址和 Key”。",
       };
     }
-    cachedConnection = connection;
-    cacheUntil = Date.now() + 15000;
-    return authSuccess(connection);
+    const account = await accountForConnection(connection);
+    rememberConnection(connection, account?.uid ?? "");
+    return authSuccess(connection, {}, account ?? {});
   };
 
   return {
@@ -185,7 +303,7 @@ export const CroliLocalPlugin = async (ctx = {}, options = {}) => {
             return {
               url: "https://www.croli.net/",
               instructions:
-                "请先启动并登录 Croli。Magpie 会读取现有本地兼容接口，不读取或上传远程登录令牌。",
+                "请先启动并登录 Croli。Magpie 会读取本机登录态来区分账号并查询积分；令牌只发往 Croli 官方账户接口。",
               method: "auto",
               opened: true,
               callback: autoImport,
@@ -250,24 +368,46 @@ export const CroliLocalPlugin = async (ctx = {}, options = {}) => {
                     error: "本地接口验证失败，请检查 Croli、地址和 Key 是否仍然有效。",
                   };
                 }
-                cachedConnection = live;
-                cacheUntil = Date.now() + 15000;
-                return authSuccess(live);
+                const account = await accountForConnection(live, true);
+                rememberConnection(live, account?.uid ?? "");
+                return authSuccess(live, {}, account ?? {});
               },
             };
           },
         },
       ],
+      refreshLead: 6 * 60 * 60 * 1000,
       async refresh(auth) {
         const connection = await connectionForAuth(auth);
-        if (!connection) return undefined;
+        let account = accountFromAuth(auth);
+        if (account?.accessToken) {
+          try {
+            const refreshed = await refreshCroliAccount(auth, accountOptions());
+            if (refreshed) account = refreshed;
+          } catch (error) {
+            const stillValid =
+              account.expiresAt > 0 &&
+              account.expiresAt > Date.now() + 60_000;
+            if (!stillValid) throw error;
+          }
+        }
+        if (!connection && !account) return undefined;
+        const expiresAt =
+          account?.expiresAt > 0
+            ? account.expiresAt
+            : Date.now() + 365 * 24 * 60 * 60 * 1000;
         return {
-          access: connection.apiKey,
-          refresh: auth?.refresh ?? "",
+          ...(connection ? { access: connection.apiKey } : {}),
+          refresh: account?.refreshToken || auth?.refresh || "",
+          expires: expiresAt,
+          ...(account?.accountId ? { accountId: account.accountId } : {}),
+          ...(account?.uid ? { uid: account.uid } : {}),
           metadata: {
             ...(auth?.metadata ?? {}),
-            baseURL: connection.baseURL,
-            source: connection.source,
+            ...(connection
+              ? { baseURL: connection.baseURL, source: connection.source }
+              : {}),
+            ...(account?.metadata ?? {}),
           },
         };
       },
@@ -287,6 +427,59 @@ export const CroliLocalPlugin = async (ctx = {}, options = {}) => {
             return response;
           },
         };
+      },
+      async usage(getAuth) {
+        const auth = await getAuth();
+        let account = accountFromAuth(auth);
+        if (!account?.accessToken) {
+          return {
+            plan: "Croli",
+            windows: [],
+            error:
+              "没有保存 Croli 账户登录态，无法查询积分；聊天仍可使用。请用“自动发现本机 Croli”重新导入。",
+          };
+        }
+
+        const key = account.uid;
+        const cached = creditCache.get(key);
+        if (cached && cached.until > Date.now()) {
+          return cached.value;
+        }
+
+        const readCredits = async () => {
+          try {
+            return await fetchCredits(account.accessToken, { fetchImpl });
+          } catch (error) {
+            if (error?.status !== 401 || !account.refreshToken) throw error;
+            const refreshed = await refreshCroliAccount(auth, accountOptions());
+            if (!refreshed?.accessToken) throw error;
+            account = refreshed;
+            if (auth && typeof auth === "object") {
+              auth.metadata = {
+                ...(auth.metadata ?? {}),
+                ...(refreshed.metadata ?? {}),
+              };
+            }
+            return fetchCredits(account.accessToken, { fetchImpl });
+          }
+        };
+
+        try {
+          const credits = await readCredits();
+          const value = {
+            plan: "Croli",
+            balance: `${credits.balance} 积分`,
+            windows: creditWindows(credits),
+          };
+          creditCache.set(key, { until: Date.now() + 30000, value });
+          return value;
+        } catch (error) {
+          return {
+            plan: "Croli",
+            windows: [],
+            error: `积分查询失败：${String(error?.message ?? error)}；聊天仍可使用。`,
+          };
+        }
       },
     },
 
@@ -318,6 +511,7 @@ export const _internal = {
   DEFAULT_BASE,
   PROVIDER,
   STABLE_MODELS,
+  creditWindows,
   liveModels,
   staticModels,
 };
