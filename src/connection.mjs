@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
 
 function asText(value) {
@@ -128,16 +130,40 @@ export function connectionFromAuth(auth, fallbackBaseURL = "") {
   }
 }
 
-export function authSuccess(connection, existing = {}) {
+function identityText(value) {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+/**
+ * 没有 Croli 账户 JWT 时的稳定身份：只对连接本身做指纹，
+ * 不把本地路由 token 写进 uid，也避免所有手动连接都合并成同一个账号。
+ */
+function connectionUid(connection) {
+  const digest = createHash("sha256")
+    .update(`${connection.baseURL}\n${connection.apiKey}`)
+    .digest("hex")
+    .slice(0, 16);
+  return `local-${digest}`;
+}
+
+export function authSuccess(connection, existing = {}, account = {}) {
+  const uid = identityText(account.uid) || connectionUid(connection);
+  const accountId = identityText(account.accountId);
+  const refresh = identityText(account.refreshToken) || identityText(existing.refresh);
+  const expiresAt = Number(account.expiresAt);
   return {
     type: "success",
     access: connection.apiKey,
-    refresh: existing.refresh ?? "",
-    expires: Date.now() + 365 * 24 * 60 * 60 * 1000,
-    accountId: "croli-local",
-    uid: "croli-local",
+    refresh,
+    expires:
+      Number.isFinite(expiresAt) && expiresAt > 0
+        ? expiresAt
+        : Date.now() + 365 * 24 * 60 * 60 * 1000,
+    ...(accountId ? { accountId } : {}),
+    uid,
     metadata: {
       ...(existing.metadata ?? {}),
+      ...(account.metadata ?? {}),
       baseURL: connection.baseURL,
       source: connection.source,
     },
